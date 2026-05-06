@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} – IntelliNews{% endblock %}
+
+{% block content %}
+
+<section class="page-header">
+    <div class="page-header__left">
+        <h1 class="page-header__title">{{ page_title }}</h1>
+        {% if articles %}
+        <span class="page-header__count">{{ articles | length }} articles</span>
+        {% endif %}
+    </div>
+
+    <div class="page-header__controls">
+        {% if not search_query %}
+        <form class="country-form" method="get" action="{{ request.path }}">
+            <label for="country-select" class="sr-only">Region</label>
+            <select id="country-select" name="country" class="select-control" onchange="this.form.submit()">
+                {% for group_name, codes in region_groups.items() %}
+                <optgroup label="{{ group_name }}">
+                    {% for code in codes %}{% if code in regions %}
+                    <option value="{{ code }}" {% if active_country == code %}selected{% endif %}>
+                        {{ regions[code] }}
+                    </option>
+                    {% endif %}{% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+            {% if active_category %}
+            <input type="hidden" name="category" value="{{ active_category }}" />
+            {% endif %}
+        </form>
+        {% endif %}
+
+        <!-- AI features chip strip -->
+        <div class="ai-chips">
+            <span class="ai-chip ai-chip--purple">✦ AI Summarize</span>
+            <span class="ai-chip ai-chip--blue">📊 Sentiment</span>
+            <span class="ai-chip ai-chip--green">🌐 Translate</span>
+            <span class="ai-chip ai-chip--orange">🔊 Listen</span>
+        </div>
+    </div>
+</section>
+
+<div id="loading" class="loading hidden">
+    <div class="loading__spinner"></div>
+    <p>Fetching headlines…</p>
+</div>
+
+{% if error %}
+<div class="error-card">
+    <div class="error-card__icon">⚠️</div>
+    <h2 class="error-card__title">Something went wrong</h2>
+    <p class="error-card__msg">{{ error }}</p>
+    <a href="{{ url_for('index') }}" class="btn btn--primary">← Home</a>
+</div>
+
+{% elif not articles %}
+<div class="empty-state">
+    <div class="empty-state__icon">📭</div>
+    <h2>No articles found</h2>
+    {% if search_query %}
+    <p>No results for "<strong>{{ search_query }}</strong>". Try a different term.</p>
+    {% else %}
+    <p>No headlines for this region/category. Try another selection.</p>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="btn btn--primary">← Home</a>
+</div>
+
+{% else %}
+<div class="news-feed" id="news-grid">
+    {% for article in articles %}
+    <article class="news-card"
+        data-title="{{ article.title | e }}"
+        data-description="{{ article.description | e }}"
+        data-url="{{ article.url | e }}"
+        data-image="{{ article.image | e }}"
+        data-source="{{ article.source | e }}"
+        data-published="{{ article.published | e }}"
+    >
+        <div class="news-card__image-wrap">
+            <img
+                class="news-card__image"
+                src="{{ article.image or url_for('static', filename='images/placeholder.svg') }}"
+                alt="{{ article.title | e }}"
+                loading="{% if loop.index <= 4 %}eager{% else %}lazy{% endif %}"
+                onerror="this.src='{{ url_for('static', filename='images/placeholder.svg') }}'"
+            />
+            <span class="news-card__source-badge">{{ article.source }}</span>
+            {% if article.country_flag %}
+            <span class="news-card__region-badge">{{ article.country_flag }}</span>
+            {% endif %}
+            <!-- AI quick action overlay (appears on hover) -->
+            <div class="news-card__ai-overlay">
+                <button class="card-ai-btn" data-ai="summarize" title="AI Summary">📝 Summary</button>
+                <button class="card-ai-btn" data-ai="sentiment" title="Sentiment Analysis">📊 Sentiment</button>
+                <button class="card-ai-btn" data-ai="translate" title="Translate">🌐 Translate</button>
+                <button class="card-ai-btn" data-ai="tts" title="Listen">🔊 Listen</button>
+            </div>
+        </div>
+
+        <div class="news-card__body">
+            <h2 class="news-card__title">
+                <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">
+                    {{ article.title }}
+                </a>
+            </h2>
+            <p class="news-card__desc">{{ article.description }}</p>
+        </div>
+
+        <div class="news-card__footer">
+            <time class="news-card__date" datetime="{{ article.published_raw }}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                {{ article.published }}
+            </time>
+            <div class="news-card__actions">
+                <button class="btn-icon bookmark-btn" title="Bookmark" aria-label="Bookmark"
+                    data-title="{{ article.title | e }}"
+                    data-description="{{ article.description | e }}"
+                    data-url="{{ article.url | e }}"
+                    data-image="{{ article.image | e }}"
+                    data-source="{{ article.source | e }}"
+                    data-published="{{ article.published | e }}"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </button>
+                <!-- Share button -->
+                <button class="btn-icon share-btn" title="Share article" aria-label="Share"
+                    data-title="{{ article.title | e }}"
+                    data-url="{{ article.url | e }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                </button>
+                <button class="btn-icon ai-panel-trigger" title="AI Tools" aria-label="Open AI Tools">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z"/><path d="M6.5 17.5c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5"/><circle cx="12" cy="12" r="1"/></svg>
+                    AI
+                </button>
+                <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer" class="btn btn--sm btn--outline">Read →</a>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if pagination %}
+<nav class="pagination" aria-label="Pages">
+    {% if pagination.mode == 'token' %}
+        {% if pagination.has_prev %}
+        <a class="pagination__btn pagination__btn--nav" href="javascript:history.back()">← Prev</a>
+        {% else %}
+        <span class="pagination__btn pagination__btn--disabled">← Prev</span>
+        {% endif %}
+        <span class="pagination__info">More headlines</span>
+        {% if pagination.has_next and pagination.next_page_token %}
+        <a class="pagination__btn pagination__btn--nav"
+           href="{{ request.path }}?{{ request.query_string.decode() | replace('pt=' ~ request.args.get('pt',''), '') | replace('&&','&') | trim('&') }}&pt={{ pagination.next_page_token }}">Next →</a>
+        {% else %}
+        <span class="pagination__btn pagination__btn--disabled">Next →</span>
+        {% endif %}
+    {% else %}
+        {% if pagination.has_prev %}
+        <a class="pagination__btn pagination__btn--nav"
+           href="{{ request.path }}?{{ request.query_string.decode().replace('page=' ~ pagination.page|string, 'page=' ~ pagination.prev_page|string) }}">← Prev</a>
+        {% else %}
+        <span class="pagination__btn pagination__btn--disabled">← Prev</span>
+        {% endif %}
+        <span class="pagination__info">{{ pagination.page }} / {{ pagination.total_pages }}</span>
+        {% if pagination.has_next %}
+        <a class="pagination__btn pagination__btn--nav"
+           href="{{ request.path }}?{{ request.query_string.decode().replace('page=' ~ pagination.page|string, 'page=' ~ pagination.next_page|string) }}">Next →</a>
+        {% else %}
+        <span class="pagination__btn pagination__btn--disabled">Next →</span>
+        {% endif %}
+    {% endif %}
+</nav>
+{% endif %}
+{% endif %}
+
+{% endblock %}

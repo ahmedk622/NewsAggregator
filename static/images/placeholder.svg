@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#E2E8F0"/>
+  <rect x="340" y="165" width="120" height="90" rx="8" fill="#CBD5E0"/>
+  <rect x="200" y="290" width="400" height="14" rx="7" fill="#CBD5E0"/>
+  <rect x="260" y="316" width="280" height="10" rx="5" fill="#E2E8F0"/>
+  <!-- Newspaper icon -->
+  <path d="M370 195h60v50h-60V195zm8 10h44M378 215h44M378 225h30" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+</svg>

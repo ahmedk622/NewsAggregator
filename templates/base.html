@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="IntelliNews – Global news with AI Summarization, Translation & Voice Search" />
+    <title>{% block title %}IntelliNews{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗞</text></svg>" />
+</head>
+<body>
+
+<!-- SCROLL PROGRESS BAR -->
+<div id="scroll-progress" class="scroll-progress"></div>
+
+<div class="ticker-line"></div>
+
+<!-- BREAKING NEWS TICKER -->
+<div class="breaking-ticker" id="breaking-ticker">
+    <span class="breaking-ticker__label">🔴 LIVE</span>
+    <div class="breaking-ticker__track" id="ticker-track">
+        <div class="breaking-ticker__inner" id="ticker-inner">
+            <span class="breaking-ticker__loading">Loading headlines…</span>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ NAVBAR ══════════════════════════════════════════════ -->
+<header class="navbar">
+    <div class="container navbar__inner">
+
+        <a href="{{ url_for('index') }}" class="navbar__brand">
+            <span class="navbar__logo">🗞</span>
+            <span class="navbar__name">IntelliNews</span>
+            <span class="navbar__tagline">AI-Powered</span>
+        </a>
+
+        <!-- Search bar with integrated mic -->
+        <form class="navbar__search" id="search-form" action="{{ url_for('search') }}" method="get" role="search">
+            <svg class="navbar__search-icon" xmlns="http://www.w3.org/2000/svg" width="15" height="15"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input type="search" name="q" id="search-input" class="navbar__search-input"
+                   placeholder='Search… or say "Hey News, find…"'
+                   value="{{ search_query | default('') }}"
+                   aria-label="Search articles" autocomplete="off" />
+            <button type="button" id="mic-btn" class="navbar__mic-btn" title="Voice search" aria-label="Start voice search">
+                <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>
+                    <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+                <span class="mic-ring mic-ring--1"></span>
+                <span class="mic-ring mic-ring--2"></span>
+            </button>
+            <button type="submit" class="navbar__search-btn" aria-label="Search">Search</button>
+        </form>
+
+        <div id="voice-status" class="voice-status hidden" aria-live="polite">
+            <span class="voice-status__dot"></span>
+            <span id="voice-status-text">Listening…</span>
+        </div>
+
+        <div class="navbar__actions">
+            <!-- Weather widget -->
+            <div class="weather-widget" id="weather-widget" title="Current weather">
+                <span class="weather-widget__icon" id="w-icon">⏳</span>
+                <div class="weather-widget__info">
+                    <span class="weather-widget__temp" id="w-temp">--°</span>
+                    <span class="weather-widget__desc" id="w-desc">Loading…</span>
+                </div>
+                <div class="weather-card" id="weather-card">
+                    <div class="weather-card__header">
+                        <span class="weather-card__icon" id="wc-icon">⏳</span>
+                        <div>
+                            <div class="weather-card__city" id="wc-city">Detecting…</div>
+                            <div class="weather-card__desc" id="wc-desc">--</div>
+                        </div>
+                    </div>
+                    <div class="weather-card__temp" id="wc-temp">--°C</div>
+                    <div class="weather-card__grid">
+                        <div class="weather-card__stat">
+                            <span>💧</span><span id="wc-humidity">--%</span><span>Humidity</span>
+                        </div>
+                        <div class="weather-card__stat">
+                            <span>💨</span><span id="wc-wind">-- km/h</span><span>Wind</span>
+                        </div>
+                    </div>
+                    <div class="weather-card__footer">Open-Meteo · Free &amp; No Key Needed</div>
+                </div>
+            </div>
+
+            <!-- Daily AI Digest button -->
+            <button class="digest-btn" id="digest-btn" title="Get today's AI news briefing">
+                ✨ Daily Digest
+            </button>
+
+            <a href="{{ url_for('bookmarks') }}" class="navbar__action-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                Bookmarks
+            </a>
+            <label class="theme-toggle" title="Toggle dark mode">
+                <input type="checkbox" id="theme-checkbox" />
+                <span class="theme-toggle__track"><span class="theme-toggle__thumb"></span></span>
+                <span class="sr-only">Toggle dark mode</span>
+            </label>
+        </div>
+
+        <button class="navbar__hamburger" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+
+    <!-- Category nav -->
+    <nav class="category-nav" aria-label="News categories">
+        <div class="container category-nav__inner">
+            <a href="{{ url_for('index', country=active_country or 'in') }}"
+               class="category-nav__btn {% if not active_category %}category-nav__btn--active{% endif %}">All</a>
+            {% for cat in categories %}
+            <a href="{{ url_for('category', category=cat, country=active_country or 'in') }}"
+               class="category-nav__btn {% if active_category == cat %}category-nav__btn--active{% endif %}">
+               {{ cat | title }}
+            </a>
+            {% endfor %}
+        </div>
+    </nav>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-container container">
+    {% for cat, msg in messages %}
+    <div class="flash flash--{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+<main>
+    <div class="container">{% block content %}{% endblock %}</div>
+</main>
+
+<footer class="footer">
+    <div class="container footer__inner">
+        <div class="footer__brand">🗞 IntelliNews</div>
+        <div class="footer__center">AI: Summarize · Sentiment · Translate &amp; Listen · Voice Search</div>
+        <div class="footer__right">
+            © {{ current_year }} ·
+            {% if using_newsdata %}
+            <a href="https://newsdata.io" target="_blank" rel="noopener">NewsData.io</a>
+            <span class="badge badge--green">206 countries</span>
+            {% else %}
+            <a href="https://newsapi.org" target="_blank" rel="noopener">NewsAPI.org</a>
+            {% endif %}
+        </div>
+    </div>
+</footer>
+
+<!-- ═══ AI PANEL ══════════════════════════════════════════════ -->
+<div id="ai-panel" class="ai-panel" role="dialog" aria-modal="true" aria-label="AI Tools">
+    <div class="ai-panel__backdrop" id="ai-backdrop"></div>
+    <div class="ai-panel__drawer">
+        <div class="ai-panel__header">
+            <div class="ai-panel__header-left">
+                <span class="ai-panel__icon">✦</span>
+                <h2 class="ai-panel__title">AI Analysis</h2>
+            </div>
+            <button class="ai-panel__close" id="ai-panel-close" aria-label="Close">✕</button>
+        </div>
+        <div class="ai-panel__article-preview">
+            <img id="panel-img" class="ai-panel__preview-img" src="" alt="" />
+            <div class="ai-panel__preview-text">
+                <span class="ai-panel__preview-source" id="panel-source"></span>
+                <p class="ai-panel__preview-title" id="panel-title"></p>
+            </div>
+        </div>
+        <div class="ai-panel__tabs" role="tablist">
+            <button class="ai-panel__tab ai-panel__tab--active" data-tab="summarize" role="tab">📝 Summarize</button>
+            <button class="ai-panel__tab" data-tab="sentiment" role="tab">📊 Sentiment</button>
+            <button class="ai-panel__tab" data-tab="factcheck" role="tab">✅ Fact Check</button>
+            <button class="ai-panel__tab" data-tab="translate" role="tab">🌐 Translate &amp; Listen</button>
+        </div>
+        <div class="ai-panel__content">
+            <div class="ai-tab-pane ai-tab-pane--active" data-pane="summarize">
+                <p class="ai-tab__desc">Condense the article into a quick summary.</p>
+                <div class="ai-btn-group">
+                    <button class="ai-action-btn" data-action="summarize" data-mode="short">⚡ Short</button>
+                    <button class="ai-action-btn ai-action-btn--bias" data-action="summarize" data-mode="bias">⚖️ Bias Check</button>
+                    {% if hf_available %}
+                    
+                    {% endif %}
+                </div>
+                <div class="ai-result" id="summarize-result"></div>
+            </div>
+            <div class="ai-tab-pane" data-pane="sentiment">
+                <p class="ai-tab__desc">Detect emotional tone, political bias, and key topics.</p>
+                <button class="ai-action-btn" data-action="analyze">🔍 Analyze Article</button>
+                <div class="ai-result" id="sentiment-result"></div>
+            </div>
+            <div class="ai-tab-pane" data-pane="factcheck">
+                <p class="ai-tab__desc">Cross-checks this article against fact-verification databases.</p>
+                <button class="ai-action-btn" data-action="factcheck">✅ Run Fact Check</button>
+                <div class="ai-result" id="factcheck-result"></div>
+            </div>
+            <div class="ai-tab-pane" data-pane="translate">
+                <p class="ai-tab__desc">Translate and <strong>read it aloud</strong> in that language.</p>
+                <div class="tl-controls">
+                    <div class="tl-controls__row">
+                        <label class="ai-label" for="tl-lang">Language</label>
+                        <select id="tl-lang" class="ai-select">
+                            {% for code, name in languages.items() %}
+                            <option value="{{ code }}" {% if code == 'hi' %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="tl-controls__row">
+                        <label class="ai-label" for="tl-rate">Speed</label>
+                        <input type="range" id="tl-rate" min="0.5" max="2" step="0.1" value="0.9" class="ai-range" />
+                        <span id="tl-rate-val" class="ai-range-val">0.9×</span>
+                    </div>
+                </div>
+                <button class="tl-go-btn" id="tl-go-btn">
+                    <span id="tl-go-icon">🌐</span>
+                    <span id="tl-go-label">Translate &amp; Read Aloud</span>
+                </button>
+                <div class="tl-waveform" id="tl-waveform" aria-hidden="true">
+                    {% for i in range(20) %}
+                    <div class="tl-waveform__bar" style="animation-delay:{{ (i * 0.07) | round(2) }}s"></div>
+                    {% endfor %}
+                </div>
+                <div class="ai-result" id="translate-result"></div>
+                <button class="tl-stop-btn hidden" id="tl-stop-btn">⏹ Stop Reading</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DAILY DIGEST MODAL -->
+<div id="digest-modal" class="digest-modal hidden" role="dialog" aria-modal="true" aria-label="Daily News Digest">
+    <div class="digest-modal__backdrop" id="digest-backdrop"></div>
+    <div class="digest-modal__box">
+        <div class="digest-modal__header">
+            <div class="digest-modal__header-left">
+                <span class="digest-modal__icon">✨</span>
+                <h2 class="digest-modal__title">Daily AI Digest</h2>
+                <span class="digest-modal__date" id="digest-date"></span>
+            </div>
+            <button class="digest-modal__close" id="digest-close" aria-label="Close">✕</button>
+        </div>
+        <div class="digest-modal__body" id="digest-body">
+            <div class="digest-loading">
+                <div class="digest-loading__dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <p>Summarising today's top stories…</p>
+            </div>
+        </div>
+        <div class="digest-modal__footer">
+            <span>Generated by AI · Based on current headlines</span>
+            <button class="digest-refresh" id="digest-refresh">↻ Refresh</button>
+        </div>
+    </div>
+</div>
+
+<!-- Voice search overlay -->
+<div id="voice-overlay" class="voice-overlay hidden" role="dialog" aria-modal="true" aria-label="Voice search">
+    <div class="voice-overlay__inner">
+        <button class="voice-overlay__close" id="voice-overlay-close" aria-label="Close">✕</button>
+        <div class="voice-orb" id="voice-orb">
+            <div class="voice-orb__pulse voice-orb__pulse--1"></div>
+            <div class="voice-orb__pulse voice-orb__pulse--2"></div>
+            <div class="voice-orb__pulse voice-orb__pulse--3"></div>
+            <div class="voice-orb__core">
+                <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+            </div>
+        </div>
+        <p class="voice-overlay__prompt" id="voice-prompt">Listening…</p>
+        <p class="voice-overlay__transcript" id="voice-transcript"></p>
+        <p class="voice-overlay__hint">Say <strong>"Hey News"</strong> anytime · <strong>Esc</strong> to cancel</p>
+        <div class="voice-waveform" id="voice-waveform" aria-hidden="true">
+            {% for i in range(24) %}<div class="voice-waveform__bar"></div>{% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- GEO ALERT BANNER -->
+<div id="geo-banner" class="geo-banner hidden" role="alert">
+    <div class="geo-banner__inner container">
+        <div class="geo-banner__left">
+            <span id="geo-flag" class="geo-banner__flag">🌍</span>
+            <div class="geo-banner__text">
+                <strong id="geo-location">Detecting your location…</strong>
+                <span id="geo-sub">Loading local headlines</span>
+            </div>
+        </div>
+        <div class="geo-banner__actions">
+            <a id="geo-link" href="#" class="geo-banner__btn">View Local News →</a>
+            <button id="geo-dismiss" class="geo-banner__dismiss" aria-label="Dismiss">✕</button>
+        </div>
+    </div>
+</div>
+
+<!-- SHARE TOAST (copy link feedback) -->
+<div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+<script>
+    window.NEWSAGG_LANGS = {{ languages | tojson }};
+    // Pass articles to JS for digest + ticker
+    window.NEWSAGG_ARTICLES = {{ articles | tojson if articles is defined else '[]' }};
+</script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
